@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0f172a" />
+<title>Biomedical Inventory — View Only</title>
+<style>
+  :root {
+    --bg: #0b1120; --surface: #131c31; --surface-2: #1a2640; --border: #253352;
+    --text: #f1f5f9; --muted: #94a3b8; --primary: #38bdf8; --primary-dark: #0284c7;
+    --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0 0 78px;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(15,23,42,0.96); border-bottom: 1px solid var(--border);
+    padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  h1 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .pill { font-size: 10px; background: rgba(56,189,248,0.18); color: #7dd3fc; padding: 2px 7px; border-radius: 999px; }
+  .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  button { font: inherit; cursor: pointer; touch-action: manipulation; }
+  .sync-btn { background: var(--primary-dark); color: #fff; border: 1px solid var(--primary); border-radius: 9px; padding: 8px 12px; font-weight: 700; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Enhanced Dashboard Styles */
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi {
+    background: linear-gradient(145deg, #16223a 0%, var(--surface) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--primary); opacity: 0.7;
+  }
+  .kpi.kpi-warn::before { background: var(--warn); }
+  .kpi.kpi-ok::before { background: var(--ok); }
+  .kpi .lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi .v { font-size: 26px; font-weight: 800; margin-top: 6px; letter-spacing: -0.5px; }
+  .kpi .hint-s { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .card-head strong { font-size: 14px; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .badge-ok { background: rgba(34,197,94,0.16); color: #4ade80; }
+  .badge-warn { background: rgba(245,158,11,0.16); color: #fbbf24; }
+  .badge-out { background: rgba(239,68,68,0.16); color: #f87171; }
+  .badge-info { background: rgba(56,189,248,0.16); color: #7dd3fc; }
+
+  .watch-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 10px; background: var(--surface-2);
+    border-left: 3px solid var(--warn); margin-bottom: 7px;
+  }
+  .watch-item.out { border-left-color: var(--danger); }
+  .watch-item .w-main { min-width: 0; }
+  .watch-item .w-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .watch-item .w-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .watch-item .w-right { text-align: right; flex-shrink: 0; }
+  .watch-item .w-qty { font-size: 13px; font-weight: 800; margin-bottom: 2px; }
+
+  .bar-row { margin-bottom: 10px; }
+  .bar-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+  input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); margin: 6px 0 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; }
+  .chip.active { background: var(--primary-dark); color: #fff; border-color: var(--primary); }
+  .row-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: 12px; padding: 12px; margin-bottom: 9px; }
+  .row-card.reorder { border-left-color: var(--warn); }
+  .row-card.out { border-left-color: var(--danger); }
+  .btn { width: 100%; padding: 11px; border-radius: 9px; border: 0; font-weight: 700; margin-bottom: 8px; }
+  .btn-primary { background: var(--primary-dark); color: #fff; }
+  .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  nav {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 62px;
+    background: #0f172a; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr); z-index: 90;
+  }
+  nav button { background: none; border: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+  nav button.active { color: var(--primary); }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Biomedical Inventory <span class="pill">VIEW ONLY</span></h1>
+    <div class="sub" id="status">Not synced yet • Tap Sync URL</div>
+  </div>
+  <button type="button" class="sync-btn" onclick="syncSheet()">↻ Sync</button>
+</header>
+
+<main>
+  <section id="v-dash" class="view active">
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="card-head">
+        <strong>Reorder Watchlist</strong>
+        <span class="badge badge-warn" id="watch-count">0</span>
+      </div>
+      <div id="watchlist" class="muted">No data synced yet.</div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <strong>Stock by Equipment Category</strong>
+        <span class="badge badge-info" id="cat-count">0</span>
+      </div>
+      <div id="cats" class="muted">No data synced yet.</div>
+    </div>
+  </section>
+
+  <section id="v-stock" class="view">
+    <input id="q" type="text" placeholder="Search M001, item, make, model, vendor..." oninput="renderStock()" />
+    <div class="chips" id="chips">
+      <button type="button" class="chip active" onclick="setFilter('ALL', this)">All</button>
+      <button type="button" class="chip" onclick="setFilter('OK', this)">OK</button>
+      <button type="button" class="chip" onclick="setFilter('REORDER', this)">Reorder</button>
+      <button type="button" class="chip" onclick="setFilter('OUT', this)">Out of Stock</button>
+    </div>
+    <div id="stock-list"></div>
+  </section>
+
+  <section id="v-hist" class="view">
+    <div class="card" id="hist-list">No transactions CSV connected.</div>
+  </section>
+
+  <section id="v-url" class="view">
+    <div class="card">
+      <strong>Connect Google Sheet (One-Way CSV)</strong>
+      <label class="sub" for="csv-stock"><br/>Published StockList CSV URL</label>
+      <input id="csv-stock" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv" />
+      <label class="sub" for="csv-txn">Published Transactions CSV URL (Optional)</label>
+      <input id="csv-txn" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=...&output=csv" />
+      <button type="button" class="btn btn-primary" onclick="saveAndSync()">Save URLs &amp; Sync Now</button>
+      <button type="button" class="btn btn-ghost" onclick="clearCache()">Clear Cached Data</button>
+      <div class="sub" id="debug-info">Waiting for sync...</div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button type="button" id="n-dash" class="active" onclick="goTab('dash')">Dashboard</button>
+  <button type="button" id="n-stock" onclick="goTab('stock')">StockList</button>
+  <button type="button" id="n-hist" onclick="goTab('hist')">History</button>
+  <button type="button" id="n-url" onclick="goTab('url')">Sync URL</button>
+</nav>
+
+<script>
+var CACHE_KEY = "biomed_ro_v3";
+var URL_KEY = "biomed_ro_urls_v2";
+var DATA = { items: [], txns: [], lastSync: null };
+var FILTER = "ALL";
+
+try {
+  var c = localStorage.getItem(CACHE_KEY);
+  if (c) DATA = JSON.parse(c);
+  var u = JSON.parse(localStorage.getItem(URL_KEY) || "{}");
+  if (u.stock) document.getElementById("csv-stock").value = u.stock;
+  if (u.txn) document.getElementById("csv-txn").value = u.txn;
+} catch (e) {}
+
+function goTab(name) {
+  ["dash", "stock", "hist", "url"].forEach(function (k) {
+    document.getElementById("v-" + k).classList.toggle("active", k === name);
+    document.getElementById("n-" + k).classList.toggle("active", k === name);
+  });
+  window.scrollTo(0, 0);
+}
+
+function setFilter(f, el) {
+  FILTER = f;
+  document.querySelectorAll("#chips .chip").forEach(function (b) { b.classList.remove("active"); });
+  if (el) el.classList.add("active");
+  renderStock();
+}
+
+function parseCSV(text) {
+  var rows = [], row = [], cell = "", q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i], n = text[i + 1];
+    if (q) {
+      if (c === '"' && n === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell.trim()); cell = ""; }
+    else if (c === "\n") { row.push(cell.trim()); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell.length || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows.filter(function (r) { return r.some(Boolean); });
+}
+
+function findHeader(rows) {
+  for (var r = 0; r < Math.min(rows.length, 12); r++) {
+    var line = rows[r].join(" ").toLowerCase();
+    if (line.indexOf("item id") !== -1 && (line.indexOf("order level") !== -1 || line.indexOf("stock") !== -1)) {
+      return r;
+    }
+  }
+  return 3; // Row 4 fallback
+}
+
+function findCol(headers, list) {
+  var low = headers.map(function (h) { return String(h || "").toLowerCase(); });
+  for (var i = 0; i < list.length; i++) {
+    var idx = low.findIndex(function (h) { return h.indexOf(list[i]) !== -1; });
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
+function num(v) {
+  return Number(String(v == null ? 0 : v).replace(/,/g, "").trim()) || 0;
+}
+
+function idSortKey(id) {
+  var m = String(id || "").match(/(\d+)/);
+  return m ? parseInt(m[1], 10) : 999999;
+}
+
+function parseStock(csv) {
+  var rows = parseCSV(csv);
+  if (rows.length < 2) return { items: [], totalRows: rows.length, headerRow: 0 };
+  var hIdx = findHeader(rows);
+  var h = rows[hIdx];
+
+  var iId = findCol(h, ["item id", "id"]);
+  var iEquip = findCol(h, ["associated with", "associated", "category", "equipment"]);
+  var iVend = findCol(h, ["vendor name", "vendor", "supplier"]);
+  var iDesc = findCol(h, ["type/description", "type", "description"]);
+  var iMake = findCol(h, ["make", "brand"]);
+  var iModel = findCol(h, ["model"]);
+  var iOpen = findCol(h, ["opening stock", "opening"]);
+  var iIn = findCol(h, ["stock moved in", "moved in", "in"]);
+  var iOut = findCol(h, ["stock move out", "stock moved out", "moved out", "out"]);
+  var iCur = findCol(h, ["total stock", "current stock", "balance"]);
+  var iOrd = findCol(h, ["order level", "reorder"]);
+
+  // StockList headers in the source sheet:
+  // Item ID | Item | Associated with | Type/Description | Make | Model | ...
+  // The source sheet calls the item-name column "Item" (not "Item Name").
+  // Match the header exactly so "Vendor Name" can never be selected as the item.
+  var normalHeader = function (value) {
+    return String(value || "").toLowerCase().replace(/[\s_\/-]+/g, " ").trim();
+  };
+  var iName = -1;
+  var nameHeaders = ["item", "item name", "spare name", "part name"];
+  for (var n = 0; n < nameHeaders.length; n++) {
+    var wanted = normalHeader(nameHeaders[n]);
+    iName = h.findIndex(function (cell) {
+      return normalHeader(cell) === wanted;
+    });
+    if (iName !== -1) break;
+  }
+
+  // Safe fallback for this StockList layout: Item ID is column A and Item is column B.
+  // Never fall back to Associated with, Type/Description, or Vendor Name.
+  if (iName === -1 && iId === 0 && normalHeader(h[1]) === "item") {
+    iName = 1;
+  }
+  if (iName === -1 || iName === iId || iName === iEquip || iName === iVend) {
+    throw new Error('Could not identify the "Item" column. Check the StockList header row.');
+  }
+
+  var items = rows.slice(hIdx + 1).map(function (r) {
+    var id = iId >= 0 ? (r[iId] || "").trim() : "";
+    var name = iName >= 0 ? (r[iName] || "").trim() : "";
+    var lowId = id.toLowerCase(), lowName = name.toLowerCase();
+    if (!id && !name) return null;
+    if (lowId.indexOf("total") === 0 || lowName.indexOf("total") === 0 || lowId.indexOf("add new") === 0) return null;
+
+    var opening = iOpen >= 0 ? num(r[iOpen]) : 0;
+    var inQty = iIn >= 0 ? num(r[iIn]) : 0;
+    var outQty = iOut >= 0 ? num(r[iOut]) : 0;
+    var rawCur = iCur >= 0 ? String(r[iCur] || "").trim() : "";
+    var current = rawCur !== "" ? num(rawCur) : (opening + inQty - outQty);
+    var order = iOrd >= 0 ? num(r[iOrd]) : 0;
+    var status = current <= 0 ? "OUT" : (current <= order ? "REORDER" : "OK");
+
+    return {
+      id: id || "—", name: name || id,
+      equip: iEquip >= 0 ? (r[iEquip] || "General") : "General",
+      desc: iDesc >= 0 ? (r[iDesc] || "") : "",
+      make: iMake >= 0 ? (r[iMake] || "") : "",
+      model: iModel >= 0 ? (r[iModel] || "") : "",
+      opening: opening, inQty: inQty, outQty: outQty, current: current, order: order,
+      vendor: iVend >= 0 ? (r[iVend] || "") : "",
+      status: status
+    };
+  }).filter(Boolean);
+
+  items.sort(function (a, b) {
+    var diff = idSortKey(a.id) - idSortKey(b.id);
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  });
+
+  return { items: items, totalRows: rows.length, headerRow: hIdx + 1, cols: { id: iId, equip: iEquip, name: iName, vendor: iVend } };
+}
+
+function saveAndSync() {
+  try {
+    localStorage.setItem(URL_KEY, JSON.stringify({
+      stock: document.getElementById("csv-stock").value.trim(),
+      txn: document.getElementById("csv-txn").value.trim()
+    }));
+  } catch (e) {}
+  syncSheet();
+}
+
+function clearCache() {
+  DATA = { items: [], txns: [], lastSync: null };
+  try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
+  renderAll();
+}
+
+function syncSheet() {
+  var url = document.getElementById("csv-stock").value.trim();
+  if (!url) { goTab("url"); return; }
+  document.getElementById("status").textContent = "Syncing...";
+  fetch(url + (url.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now())
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+    .then(function (txt) {
+      var parsed = parseStock(txt);
+      DATA.items = parsed.items;
+      DATA.lastSync = new Date().toLocaleString();
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(DATA)); } catch (e) {}
+      document.getElementById("debug-info").textContent =
+        "CSV rows: " + parsed.totalRows + " | Header row: " + parsed.headerRow + " | Kept items: " + parsed.items.length +
+        " | Cols -> ID:" + parsed.cols.id + " Equip:" + parsed.cols.equip + " Name:" + parsed.cols.name + " Vendor:" + parsed.cols.vendor +
+        " | Item header: " + (parsed.cols.name >= 0 ? "Item" : "NOT FOUND");
+      renderAll();
+    })
+    .catch(function (e) {
+      document.getElementById("status").textContent = "Sync failed: " + e.message;
+    });
+}
+
+function renderStock() {
+  var q = (document.getElementById("q").value || "").toLowerCase().trim();
+  var list = DATA.items.filter(function (i) {
+    if (FILTER !== "ALL" && i.status !== FILTER) return false;
+    if (!q) return true;
+    return [i.id, i.name, i.equip, i.desc, i.make, i.model, i.vendor].join(" ").toLowerCase().indexOf(q) !== -1;
+  });
+  document.getElementById("stock-list").innerHTML = list.length ? list.map(function (i) {
+    return '<div class="row-card ' + i.status.toLowerCase() + '">' +
+      '<div class="sub" style="color:#38bdf8;font-weight:700;">' + i.id + ' • ' + i.equip + ' • ' + i.status + '</div>' +
+      '<div style="font-weight:700;font-size:15px;margin:2px 0;">' + i.name + '</div>' +
+      '<div class="sub">' + [i.desc, i.make, i.model, i.vendor].filter(Boolean).join(" | ") + '</div>' +
+      '<div class="sub" style="margin-top:6px;">Open: ' + i.opening + ' | In: +' + i.inQty + ' | Out: -' + i.outQty + ' | Stock: <b>' + i.current + '</b> / Order: ' + i.order + '</div>' +
+      '</div>';
+  }).join("") : '<div class="card muted">No matching items.</div>';
+}
+
+function renderAll() {
+  var items = DATA.items;
+  var low = items.filter(function (i) { return i.status !== "OK"; });
+  var outCount = items.filter(function (i) { return i.status === "OUT"; }).length;
+  var totalStock = items.reduce(function (s, i) { return s + i.current; }, 0);
+  var healthy = items.length - low.length;
+
+  document.getElementById("status").textContent = DATA.lastSync ? ("Synced: " + DATA.lastSync) : "Not synced yet";
+  document.getElementById("kpis").innerHTML =
+    '<div class="kpi"><div class="lbl">Active Items</div><div class="v">' + items.length + '</div><div class="hint-s">' + healthy + ' healthy</div></div>' +
+    '<div class="kpi kpi-warn"><div class="lbl">Reorder / Out</div><div class="v">' + low.length + '</div><div class="hint-s">' + outCount + ' out of stock</div></div>' +
+    '<div class="kpi kpi-ok"><div class="lbl">Total Units</div><div class="v">' + totalStock + '</div><div class="hint-s">Across all categories</div></div>' +
+    '<div class="kpi"><div class="lbl">Mode</div><div class="v" style="font-size:18px;margin-top:10px;">Read-Only</div><div class="hint-s">Live CSV sync</div></div>';
+
+  document.getElementById("watch-count").textContent = low.length;
+  document.getElementById("watchlist").innerHTML = low.length
+    ? low.map(function (i) {
+        var bCls = i.status === "OUT" ? "badge-out" : "badge-warn";
+        return '<div class="watch-item ' + (i.status === "OUT" ? "out" : "") + '">' +
+          '<div class="w-main">' +
+            '<div class="w-title">' + i.id + ' — ' + i.name + '</div>' +
+            '<div class="w-sub">' + i.equip + '</div>' +
+          '</div>' +
+          '<div class="w-right">' +
+            '<div class="w-qty">' + i.current + ' / ' + i.order + '</div>' +
+            '<span class="badge ' + bCls + '">' + i.status + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join("")
+    : (items.length ? "All items are above their order level." : "No data synced yet.");
+
+  var cats = {};
+  items.forEach(function (i) { cats[i.equip] = (cats[i.equip] || 0) + Math.max(0, i.current); });
+  var keys = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; });
+  var maxVal = keys.length ? Math.max(1, cats[keys[0]]) : 1;
+
+  document.getElementById("cat-count").textContent = keys.length;
+  document.getElementById("cats").innerHTML = keys.length
+    ? keys.map(function (k) {
+        var pct = Math.round((cats[k] / maxVal) * 100);
+        return '<div class="bar-row">' +
+          '<div class="bar-top"><span>' + k + '</span><strong>' + cats[k] + '</strong></div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+        '</div>';
+      }).join("")
+    : "No categories.";
+
+  renderStock();
+}
+
+renderAll();
+</script>
+</body>
+</html>
